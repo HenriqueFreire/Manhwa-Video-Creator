@@ -1,0 +1,6 @@
+moviepy==1.0.3
+Pillow==9.5.0
+numpy==1.26.0
+protobuf==4.22.0
+TTS
+demucs
