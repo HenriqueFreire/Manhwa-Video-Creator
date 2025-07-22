@@ -9,7 +9,7 @@ from gerador_audio import gerar_audio
 
 # --- Configurações Globais ---
 
-RESOLUCAO_VIDEO = (1080, 1920)
+RESOLUCAO_VIDEO = (1920, 1080) # (largura, altura) - Formato horizontal
 DURACAO_FADE = 0.5 # Fade mais rápido para cenas curtas
 ZOOM_INICIAL = 1.0
 ZOOM_FINAL = 1.10 # Zoom mais sutil
