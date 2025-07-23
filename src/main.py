@@ -11,13 +11,14 @@ import numpy as np
 
 # Importa a função de geração de áudio do novo arquivo
 from gerador_audio import gerar_audio
+from separar_audio import separar_voz_e_musica
 
 # --- Configurações Globais ---
 
 RESOLUCAO_VIDEO = (1920, 1080) # (largura, altura) - Formato horizontal
 DURACAO_FADE = 0.5 # Fade mais rápido para cenas curtas
-ZOOM_INICIAL = 1.0
-ZOOM_FINAL = 1.10 # Zoom mais sutil
+ZOOM_INICIAL = 0.8
+ZOOM_FINAL = 1.0 # Zoom mais sutil
 BLUR_INTENSIDADE = 15
 PASTA_ENTRADAS = "src/entradas"  # Corrigido
 PASTA_SAIDAS = "src/saidas"      # Corrigido
@@ -79,6 +80,12 @@ def main():
     """
     print("--- Iniciando a criação do vídeo Manhwa ---")
 
+    # Separa a voz da música na voz de referência
+    caminho_voz_referencia_limpa = separar_voz_e_musica()
+    if not caminho_voz_referencia_limpa:
+        print("Erro: Não foi possível separar a voz da música. Abortando.")
+        return
+
     # Verifica se os arquivos e pastas necessários existem
     if not os.path.exists(ARQUIVO_ROTEIRO):
         print(f"Erro: Arquivo de roteiro não encontrado em {ARQUIVO_ROTEIRO}")
@@ -104,7 +111,7 @@ def main():
             continue
 
         try:
-            caminho_audio = gerar_audio(texto_linha, indice_cena)
+            caminho_audio = gerar_audio(texto_linha, indice_cena, caminho_voz_referencia_limpa)
             cena = criar_cena(caminho_imagem, caminho_audio)
             if cena:
                 cenas.append(cena)

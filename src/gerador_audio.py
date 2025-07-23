@@ -4,7 +4,7 @@ import os
 PASTA_ENTRADAS = "src/entradas"  # Corrigido
 PASTA_TEMP_AUDIO = "temp_audio"
 
-def gerar_audio(texto: str, indice: int) -> str:
+def gerar_audio(texto: str, indice: int, caminho_voz_referencia_limpa: str = None) -> str:
     """
     Gera um arquivo de áudio a partir de uma string de texto usando a CLI do CoquiTTS.
     Verifica se o comando foi bem-sucedido e pode usar uma voz de referência.
@@ -28,18 +28,17 @@ def gerar_audio(texto: str, indice: int) -> str:
     print(f'Gerando áudio para a linha {indice}: "{texto[:30]}..."')
 
     # --- CONTROLE DA VOZ ---
-    caminho_voz_referencia = os.path.join(PASTA_ENTRADAS, "voz_referencia.wav")
-
-    # Monta o comando base
-    comando_base = f'tts --text "{texto}" --model_name tts_models/pt/cv/vits'
-
-    # Verifica se o áudio de referência existe para adicionar ao comando
-    if os.path.exists(caminho_voz_referencia):
-        print(f"Usando a voz de referência: {caminho_voz_referencia}")
-        comando_tts = f'{comando_base} --speaker_wav {caminho_voz_referencia} --out_path {caminho_arquivo}'
+    if caminho_voz_referencia_limpa and os.path.exists(caminho_voz_referencia_limpa):
+        print(f"Usando a voz de referência limpa: {caminho_voz_referencia_limpa}")
+        comando_tts = f'{comando_base} --speaker_wav {caminho_voz_referencia_limpa} --out_path {caminho_arquivo}'
     else:
-        print("Áudio de referência não encontrado. Usando a voz padrão do modelo.")
-        comando_tts = f'{comando_base} --out_path {caminho_arquivo}'
+        caminho_voz_referencia_original = os.path.join(PASTA_ENTRADAS, "voz_referencia.wav")
+        if os.path.exists(caminho_voz_referencia_original):
+            print(f"Usando a voz de referência original: {caminho_voz_referencia_original}")
+            comando_tts = f'{comando_base} --speaker_wav {caminho_voz_referencia_original} --out_path {caminho_arquivo}'
+        else:
+            print("Áudio de referência não encontrado. Usando a voz padrão do modelo.")
+            comando_tts = f'{comando_base} --out_path {caminho_arquivo}'
     
     # Executa o comando e verifica o código de saída
     resultado = os.system(comando_tts)
