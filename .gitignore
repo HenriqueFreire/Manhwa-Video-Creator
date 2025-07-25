@@ -9,3 +9,6 @@ __pycache__/
 # Arquivos de saída
 /src/saidas/
 /temp_audio/
+
+# Imagens de entrada
+src/entradas/imagens/

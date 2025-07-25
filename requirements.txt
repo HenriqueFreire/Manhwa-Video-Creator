@@ -1,6 +1,7 @@
-moviepy==1.0.3
+moviepy==2.1.2
 Pillow==9.5.0
 numpy==1.26.0
 protobuf==4.22.0
 TTS
 demucs
+transformers==4.41.2

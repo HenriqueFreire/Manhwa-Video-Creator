@@ -8,7 +8,7 @@ ARQUIVO_VOZ_REFERENCIA = os.path.join(PASTA_ENTRADAS, "voz_referencia.wav")
 # O Demucs cria uma estrutura de pastas: PASTA_SAIDAS_DEMUCS/htdemucs/nome_do_arquivo/vocals.wav
 # O nome_do_arquivo é o nome base do arquivo de entrada (sem extensão)
 NOME_BASE_ARQUIVO = os.path.splitext(os.path.basename(ARQUIVO_VOZ_REFERENCIA))[0]
-ARQUIVO_VOZ_SEPARADA = os.path.join("separated", "htdemucs", NOME_BASE_ARQUIVO, "vocals.mp3")
+ARQUIVO_VOZ_SEPARADA = os.path.join("separated", "htdemucs", NOME_BASE_ARQUIVO, "vocals.wav")
 
 def separar_voz_e_musica():
     """
@@ -25,7 +25,7 @@ def separar_voz_e_musica():
     # Argumentos para demucs.separate.main()
     args = [
         ARQUIVO_VOZ_REFERENCIA, # Arquivo de entrada
-        "--mp3", # Saída em MP3 para economizar espaço
+        # "--mp3", # Removido para gerar WAV em vez de MP3
         "--two-stems", "vocals", # Separar apenas vocais e o resto
         "-n", "htdemucs" # Especifica o modelo htdemucs
     ]
