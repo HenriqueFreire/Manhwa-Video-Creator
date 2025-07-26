@@ -2,6 +2,7 @@ import os
 from TTS.api import TTS
 import torch
 import numpy
+from pydub import AudioSegment
 from TTS.tts.configs.xtts_config import XttsConfig
 from TTS.tts.models.xtts import XttsAudioConfig, XttsArgs
 from TTS.config.shared_configs import BaseDatasetConfig
@@ -10,8 +11,8 @@ from TTS.config.shared_configs import BaseDatasetConfig
 torch.serialization.add_safe_globals([numpy.core.multiarray.scalar, numpy.dtype, numpy.dtypes.Float64DType, XttsConfig, XttsAudioConfig, BaseDatasetConfig, XttsArgs])
 
 # Constantes específicas da geração de áudio
-PASTA_ENTRADAS = "src/entradas"  # Corrigido
 PASTA_TEMP_AUDIO = "temp_audio"
+from config import VELOCIDADE_AUDIO, PASTA_ENTRADAS, PASTA_TEMP_AUDIO
 
 # Inicializa o modelo TTS uma única vez
 # O modelo 'tts_models/pt/cv/vits' é o modelo VITS para português
@@ -73,6 +74,14 @@ def gerar_audio(texto: str, indice: int, caminho_voz_referencia_limpa: str = Non
                 file_path=caminho_arquivo
             )
         print("Geração de áudio concluída com sucesso!")
+
+        # Ajusta a velocidade do áudio com pydub, preservando o tom
+        if VELOCIDADE_AUDIO != 1.0:
+            print(f"Ajustando velocidade do áudio para {VELOCIDADE_AUDIO}x com pydub (preservando o tom)...")
+            audio = AudioSegment.from_file(caminho_arquivo)
+            audio_acelerado = audio.speedup(playback_speed=VELOCIDADE_AUDIO)
+            audio_acelerado.export(caminho_arquivo, format="wav")
+            print("Velocidade do áudio ajustada com sucesso!")
 
     except Exception as e:
         raise RuntimeError(f"Falha ao gerar áudio para a linha {indice} usando a API do CoquiTTS: {e}")

@@ -5,3 +5,4 @@ protobuf==4.22.0
 TTS
 demucs
 transformers==4.41.2
+pydub
