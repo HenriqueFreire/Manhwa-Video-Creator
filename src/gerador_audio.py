@@ -1,4 +1,5 @@
 import os
+import re
 from TTS.api import TTS
 import torch
 import numpy
@@ -12,7 +13,7 @@ torch.serialization.add_safe_globals([numpy.core.multiarray.scalar, numpy.dtype,
 
 # Constantes específicas da geração de áudio
 PASTA_TEMP_AUDIO = "temp_audio"
-from config import VELOCIDADE_AUDIO, PASTA_ENTRADAS, PASTA_TEMP_AUDIO
+from config import VELOCIDADE_AUDIO, PASTA_ENTRADAS, PASTA_TEMP_AUDIO, XTTS_CHAR_LIMIT_PT
 
 # Inicializa o modelo TTS uma única vez
 # O modelo 'tts_models/pt/cv/vits' é o modelo VITS para português
@@ -36,6 +37,7 @@ def gerar_audio(texto: str, indice: int, caminho_voz_referencia_limpa: str = Non
     Raises:
         RuntimeError: Se a geração do áudio falhar.
     """
+    print(f"[DEBUG-TEXTO | gerador_audio.py] -> '{texto}'") # LINHA DE DEBUG
     # Garante que a pasta de áudio temporário exista
     if not os.path.exists(PASTA_TEMP_AUDIO):
         os.makedirs(PASTA_TEMP_AUDIO)
@@ -59,21 +61,64 @@ def gerar_audio(texto: str, indice: int, caminho_voz_referencia_limpa: str = Non
             # Para usar a voz padrão, não passamos speaker_wav
 
     try:
-        if speaker_wav_path:
-            tts_model.tts_to_file(
-                text=texto,
-                speaker_wav=speaker_wav_path,
-                language="pt", # Define o idioma para português
-                file_path=caminho_arquivo
-            )
+        # Divide o texto em frases usando uma expressão regular mais robusta
+        # Esta regex encontra todas as sequências de caracteres que terminam com pontuação (. ! ? …)
+        # ou que chegam ao final da string, tratando elipses corretamente.
+        sentences = re.findall(r'[^.!?…]+[.!?…]*', texto, re.UNICODE)
+        sentences = [s.strip() for s in sentences if s.strip()]
+
+        text_segments = []
+        current_segment = ""
+        for sentence in sentences:
+            # Se a adição da nova frase exceder o limite, armazena o segmento atual
+            if len(current_segment) + len(sentence) + 1 > XTTS_CHAR_LIMIT_PT:
+                if current_segment:
+                    text_segments.append(current_segment.strip())
+                current_segment = ""
+
+            # Adiciona a frase ao segmento atual
+            current_segment += sentence + " "
+
+        # Adiciona o último segmento se houver algum
+        if current_segment:
+            text_segments.append(current_segment.strip())
+        
+        # Garante que não haja segmentos vazios na lista final
+        text_segments = [seg for seg in text_segments if seg]
+
+        # Gera áudio para cada segmento e concatena
+        combined_audio = None
+        for i, segment in enumerate(text_segments):
+            if not segment:
+                continue
+            temp_segment_audio_path = os.path.join(PASTA_TEMP_AUDIO, f"temp_audio_{indice}_part{i}.wav")
+            
+            if speaker_wav_path:
+                tts_model.tts_to_file(
+                    text=segment,
+                    speaker_wav=speaker_wav_path,
+                    language="pt",
+                    file_path=temp_segment_audio_path
+                )
+            else:
+                tts_model.tts_to_file(
+                    text=segment,
+                    language="pt",
+                    file_path=temp_segment_audio_path
+                )
+            
+            segment_audio = AudioSegment.from_file(temp_segment_audio_path)
+            if combined_audio is None:
+                combined_audio = segment_audio
+            else:
+                combined_audio += segment_audio
+            os.remove(temp_segment_audio_path) # Remove o arquivo de áudio do segmento
+
+        if combined_audio:
+            combined_audio.export(caminho_arquivo, format="wav")
+            print("Geração de áudio concluída com sucesso!")
         else:
-            # Se não houver voz de referência, usa a voz padrão do modelo
-            tts_model.tts_to_file(
-                text=texto,
-                language="pt", # Define o idioma para português
-                file_path=caminho_arquivo
-            )
-        print("Geração de áudio concluída com sucesso!")
+            raise RuntimeError("Nenhum áudio foi gerado para o texto.")
 
         # Ajusta a velocidade do áudio com pydub, preservando o tom
         if VELOCIDADE_AUDIO != 1.0:
