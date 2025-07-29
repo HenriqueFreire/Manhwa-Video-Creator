@@ -1,5 +1,6 @@
-import os
 import re
+import logging
+from pathlib import Path
 from TTS.api import TTS
 import torch
 import numpy
@@ -7,19 +8,22 @@ from pydub import AudioSegment
 from TTS.tts.configs.xtts_config import XttsConfig
 from TTS.tts.models.xtts import XttsAudioConfig, XttsArgs
 from TTS.config.shared_configs import BaseDatasetConfig
+from logger_config import setup_logger
+
+# Configura o logger para este módulo
+logger = setup_logger()
 
 # Adiciona numpy.core.multiarray.scalar à lista de globais seguras para carregamento de modelos
 torch.serialization.add_safe_globals([numpy.core.multiarray.scalar, numpy.dtype, numpy.dtypes.Float64DType, XttsConfig, XttsAudioConfig, BaseDatasetConfig, XttsArgs])
 
 # Constantes específicas da geração de áudio
-PASTA_TEMP_AUDIO = "temp_audio"
 from config import VELOCIDADE_AUDIO, PASTA_ENTRADAS, PASTA_TEMP_AUDIO, XTTS_CHAR_LIMIT_PT
 
 # Inicializa o modelo TTS uma única vez
 # O modelo 'tts_models/pt/cv/vits' é o modelo VITS para português
 # O .to("cuda") pode ser removido ou alterado para .to("cpu") se você não tiver GPU
 tts_model = TTS(model_name="tts_models/multilingual/multi-dataset/xtts_v2", progress_bar=False).to("cpu")
-print(f"[DEBUG] CoquiTTS model loaded: {tts_model.model_name}")
+logger.debug(f"CoquiTTS model loaded: {tts_model.model_name}")
 
 def gerar_audio(texto: str, indice: int, caminho_voz_referencia_limpa: str = None) -> str:
     """
@@ -37,27 +41,26 @@ def gerar_audio(texto: str, indice: int, caminho_voz_referencia_limpa: str = Non
     Raises:
         RuntimeError: Se a geração do áudio falhar.
     """
-    print(f"[DEBUG-TEXTO | gerador_audio.py] -> '{texto}'") # LINHA DE DEBUG
+    logger.debug(f"[DEBUG-TEXTO | gerador_audio.py] -> '{texto}'")
     # Garante que a pasta de áudio temporário exista
-    if not os.path.exists(PASTA_TEMP_AUDIO):
-        os.makedirs(PASTA_TEMP_AUDIO)
+    PASTA_TEMP_AUDIO.mkdir(exist_ok=True)
 
-    caminho_arquivo = os.path.join(PASTA_TEMP_AUDIO, f"temp_audio_{indice}.wav")
+    caminho_arquivo = PASTA_TEMP_AUDIO / f"temp_audio_{indice}.wav"
     
-    print(f'Gerando áudio para a linha {indice}: "{texto[:30]}..."')
+    logger.info(f'Gerando áudio para a linha {indice}: "{texto[:30]}..."')
 
     # --- CONTROLE DA VOZ ---
     speaker_wav_path = None
-    if caminho_voz_referencia_limpa and os.path.exists(caminho_voz_referencia_limpa):
-        print(f"Usando a voz de referência limpa: {caminho_voz_referencia_limpa}")
+    if caminho_voz_referencia_limpa and Path(caminho_voz_referencia_limpa).exists():
+        logger.debug(f"Usando a voz de referência limpa: {caminho_voz_referencia_limpa}")
         speaker_wav_path = caminho_voz_referencia_limpa
     else:
-        caminho_voz_referencia_original = os.path.join(PASTA_ENTRADAS, "voz_referencia.wav")
-        if os.path.exists(caminho_voz_referencia_original):
-            print(f"Usando a voz de referência original: {caminho_voz_referencia_original}")
-            speaker_wav_path = caminho_voz_referencia_original
+        caminho_voz_referencia_original = PASTA_ENTRADAS / "voz_referencia.wav"
+        if caminho_voz_referencia_original.exists():
+            logger.debug(f"Usando a voz de referência original: {caminho_voz_referencia_original}")
+            speaker_wav_path = str(caminho_voz_referencia_original)
         else:
-            print("Áudio de referência não encontrado. Usando a voz padrão do modelo.")
+            logger.warning("Áudio de referência não encontrado. Usando a voz padrão do modelo.")
             # Para usar a voz padrão, não passamos speaker_wav
 
     try:
@@ -91,44 +94,44 @@ def gerar_audio(texto: str, indice: int, caminho_voz_referencia_limpa: str = Non
         for i, segment in enumerate(text_segments):
             if not segment:
                 continue
-            temp_segment_audio_path = os.path.join(PASTA_TEMP_AUDIO, f"temp_audio_{indice}_part{i}.wav")
+            temp_segment_audio_path = PASTA_TEMP_AUDIO / f"temp_audio_{indice}_part{i}.wav"
             
             if speaker_wav_path:
                 tts_model.tts_to_file(
                     text=segment,
                     speaker_wav=speaker_wav_path,
                     language="pt",
-                    file_path=temp_segment_audio_path
+                    file_path=str(temp_segment_audio_path)
                 )
             else:
                 tts_model.tts_to_file(
                     text=segment,
                     language="pt",
-                    file_path=temp_segment_audio_path
+                    file_path=str(temp_segment_audio_path)
                 )
             
-            segment_audio = AudioSegment.from_file(temp_segment_audio_path)
+            segment_audio = AudioSegment.from_file(str(temp_segment_audio_path))
             if combined_audio is None:
                 combined_audio = segment_audio
             else:
                 combined_audio += segment_audio
-            os.remove(temp_segment_audio_path) # Remove o arquivo de áudio do segmento
+            temp_segment_audio_path.unlink() # Remove o arquivo de áudio do segmento
 
         if combined_audio:
-            combined_audio.export(caminho_arquivo, format="wav")
-            print("Geração de áudio concluída com sucesso!")
+            combined_audio.export(str(caminho_arquivo), format="wav")
+            logger.info("Geração de áudio concluída com sucesso!")
         else:
             raise RuntimeError("Nenhum áudio foi gerado para o texto.")
 
         # Ajusta a velocidade do áudio com pydub, preservando o tom
         if VELOCIDADE_AUDIO != 1.0:
-            print(f"Ajustando velocidade do áudio para {VELOCIDADE_AUDIO}x com pydub (preservando o tom)...")
-            audio = AudioSegment.from_file(caminho_arquivo)
+            logger.info(f"Ajustando velocidade do áudio para {VELOCIDADE_AUDIO}x com pydub (preservando o tom)...")
+            audio = AudioSegment.from_file(str(caminho_arquivo))
             audio_acelerado = audio.speedup(playback_speed=VELOCIDADE_AUDIO)
-            audio_acelerado.export(caminho_arquivo, format="wav")
-            print("Velocidade do áudio ajustada com sucesso!")
+            audio_acelerado.export(str(caminho_arquivo), format="wav")
+            logger.info("Velocidade do áudio ajustada com sucesso!")
 
     except Exception as e:
         raise RuntimeError(f"Falha ao gerar áudio para a linha {indice} usando a API do CoquiTTS: {e}")
 
-    return caminho_arquivo
+    return str(caminho_arquivo)
