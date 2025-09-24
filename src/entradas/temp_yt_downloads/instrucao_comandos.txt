@@ -1,0 +1,6 @@
+yt-dlp -x --audio-format wav -P 'temp_yt_downloads/' --batch-file url_downloads.txt
+
+for f in temp_yt_downloads/*.wav; do echo "file '$(realpath "$f")'" >> lista_de_audios.txt; done
+
+ffmpeg -f concat -safe 0 -i lista_de_audios.txt -c copy voz_referencia_melhorada.wav
+

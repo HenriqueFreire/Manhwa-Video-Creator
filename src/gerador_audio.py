@@ -70,24 +70,46 @@ def gerar_audio(texto: str, indice: int, caminho_voz_referencia_limpa: str = Non
         sentences = re.findall(r'[^.!?…]+[.!?…]*', texto, re.UNICODE)
         sentences = [s.strip() for s in sentences if s.strip()]
 
-        text_segments = []
+        final_text_segments = []
         current_segment = ""
+
         for sentence in sentences:
-            # Se a adição da nova frase exceder o limite, armazena o segmento atual
-            if len(current_segment) + len(sentence) + 1 > XTTS_CHAR_LIMIT_PT:
+            # Se a frase atual for muito longa, divida-a em pedaços menores
+            if len(sentence) > XTTS_CHAR_LIMIT_PT:
+                # Adiciona qualquer segmento acumulado antes de processar a frase longa
                 if current_segment:
-                    text_segments.append(current_segment.strip())
-                current_segment = ""
-
-            # Adiciona a frase ao segmento atual
-            current_segment += sentence + " "
-
-        # Adiciona o último segmento se houver algum
-        if current_segment:
-            text_segments.append(current_segment.strip())
+                    final_text_segments.append(current_segment.strip())
+                    current_segment = ""
+                
+                temp_sentence = sentence
+                while len(temp_sentence) > 0:
+                    if len(temp_sentence) <= XTTS_CHAR_LIMIT_PT:
+                        final_text_segments.append(temp_sentence.strip())
+                        temp_sentence = ""
+                    else:
+                        # Encontra um ponto de divisão dentro do limite, preferencialmente em um espaço
+                        split_idx = temp_sentence.rfind(' ', 0, XTTS_CHAR_LIMIT_PT)
+                        if split_idx == -1 or split_idx == 0: # Sem espaço ou espaço no início, força a divisão
+                            split_idx = XTTS_CHAR_LIMIT_PT
+                        
+                        final_text_segments.append(temp_sentence[:split_idx].strip())
+                        temp_sentence = temp_sentence[split_idx:].strip()
+            else:
+                # Se adicionar a frase atual ao segmento atual exceder o limite
+                if len(current_segment) + len(sentence) + (1 if current_segment else 0) > XTTS_CHAR_LIMIT_PT:
+                    if current_segment:
+                        final_text_segments.append(current_segment.strip())
+                    current_segment = sentence + " "
+                else:
+                    # Adiciona ao segmento atual
+                    current_segment += sentence + " "
         
-        # Garante que não haja segmentos vazios na lista final
-        text_segments = [seg for seg in text_segments if seg]
+        # Adiciona qualquer segmento restante
+        if current_segment:
+            final_text_segments.append(current_segment.strip())
+
+        # Filtra quaisquer segmentos vazios que possam ter sido criados
+        text_segments = [seg for seg in final_text_segments if seg]
 
         # Gera áudio para cada segmento e concatena
         combined_audio = None

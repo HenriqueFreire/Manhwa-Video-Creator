@@ -23,7 +23,7 @@ RESOLUCAO_VIDEO = (1920, 1080)  # (largura, altura) - Formato horizontal
 DURACAO_FADE = 0.5  # Fade mais rápido para cenas curtas
 ZOOM_INICIAL = 0.8
 ZOOM_FINAL = 1.0  # Zoom mais sutil
-BLUR_INTENSIDADE = 15
+BLUR_INTENSIDADE = 10
 VELOCIDADE_AUDIO = 1.0  # Fator de velocidade (1.0 = normal)
 
 

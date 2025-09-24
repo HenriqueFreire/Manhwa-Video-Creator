@@ -29,7 +29,28 @@ def ler_roteiro() -> List[str]:
     with open(ARQUIVO_ROTEIRO, 'r', encoding='utf-8') as f:
         return [linha.strip() for linha in f if linha.strip()]
 
-def processar_cenas(linhas_roteiro: List[str], caminho_voz_referencia_limpa: str) -> List[Path]:
+def gerar_audios_roteiro(linhas_roteiro: List[str], caminho_voz_referencia_limpa: str) -> List[str]:
+    """
+    Gera todos os arquivos de áudio para o roteiro.
+    Retorna uma lista com os caminhos dos arquivos de áudio gerados.
+    """
+    audios_paths = []
+    logger.info("--- Gerando todos os áudios do roteiro ---")
+    for i, texto_linha in enumerate(linhas_roteiro):
+        indice_cena = i + 1
+        try:
+            caminho_audio = gerar_audio(texto_linha, indice_cena, caminho_voz_referencia_limpa)
+            audios_paths.append(caminho_audio)
+        except RuntimeError as e:
+            logger.error(f"Erro ao gerar áudio para a linha {indice_cena}: {e}")
+            # Se um áudio falhar, adiciona um placeholder ou lida com o erro conforme a necessidade
+            audios_paths.append(None) # Adiciona None para manter o alinhamento com as cenas
+        except Exception as e:
+            logger.critical(f"Ocorreu um erro inesperado ao gerar áudio para a linha {indice_cena}: {e}")
+            audios_paths.append(None)
+    return audios_paths
+
+def processar_cenas(linhas_roteiro: List[str], audios_paths: List[str]) -> List[Path]:
     """Processa cada cena do roteiro e retorna os caminhos dos vídeos gerados."""
     cenas_paths = []
     for i, texto_linha in enumerate(linhas_roteiro):
@@ -37,12 +58,16 @@ def processar_cenas(linhas_roteiro: List[str], caminho_voz_referencia_limpa: str
         logger.info(f"--- Processando Cena {indice_cena} ---")
         
         caminho_imagem = PASTA_IMAGENS / f"{indice_cena}.png"
+        caminho_audio = audios_paths[i] # Pega o áudio pré-gerado
+
         if not caminho_imagem.exists():
             logger.warning(f"Imagem {caminho_imagem} não encontrada. Pulando cena {indice_cena}.")
             continue
+        if not caminho_audio or not Path(caminho_audio).exists():
+            logger.warning(f"Áudio para a cena {indice_cena} não encontrado ou falhou na geração. Pulando cena.")
+            continue
 
         try:
-            caminho_audio = gerar_audio(texto_linha, indice_cena, caminho_voz_referencia_limpa)
             cena = criar_cena(str(caminho_imagem), caminho_audio)
             if cena:
                 temp_video_path = PASTA_TEMP_AUDIO / f"temp_video_{indice_cena}.mp4"
@@ -116,7 +141,14 @@ def main():
     linhas_roteiro = ler_roteiro()
     logger.info(f"Roteiro com {len(linhas_roteiro)} linhas carregado.")
 
-    cenas_paths = processar_cenas(linhas_roteiro, caminho_voz_referencia_limpa)
+    # Gerar todos os áudios primeiro
+    audios_paths = gerar_audios_roteiro(linhas_roteiro, caminho_voz_referencia_limpa)
+    if not audios_paths or all(ap is None for ap in audios_paths):
+        logger.warning("Nenhum áudio foi gerado. Verifique o roteiro e a configuração de áudio.")
+        return
+
+    # Processar as cenas usando os áudios gerados
+    cenas_paths = processar_cenas(linhas_roteiro, audios_paths)
 
     if not cenas_paths:
         logger.warning("Nenhuma cena foi criada. Verifique o roteiro e as imagens.")

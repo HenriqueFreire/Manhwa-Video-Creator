@@ -1,14 +1,42 @@
-# Ambientes virtuais
-.dev/
+# Ignorar ambientes virtuais
 .venv/
+.dev/
 
-# Arquivos temporários
+# Ignorar arquivos de cache e compilação do Python
 __pycache__/
 *.pyc
+*.pyo
+*.pyd
+.Python
+build/
+dist/
+*.egg-info/
 
-# Arquivos de saída
+# Ignorar arquivos de dados e logs gerados
 /src/saidas/
 /temp_audio/
+app.log
+*.log
+*.mp4
+*.wav
 
-# Imagens de entrada
-src/entradas/imagens/
+# Ignorar arquivos de configuração sensíveis
+.env
+.env.*
+.flaskenv
+
+# Ignorar arquivos de IDEs e editores
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store
+
+# Ignorar imagens de entrada (se não forem parte do controle de versão)
+# src/entradas/imagens/
+
+# Ignorar arquivos específicos do Nix
+result
+.nix-profile
+.nix-defexpr
+.nix-store
